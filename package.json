@@ -17,6 +17,8 @@
     "firebase": "^13.5.1",
     "framer-motion": "*",
     "input-otp-1.4.2": "npm:input-otp@1.4.2",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.9",
     "lucide-react": "*",
     "lucide-react-0.487.0": "npm:lucide-react@0.487.0",
     "motion": "*",

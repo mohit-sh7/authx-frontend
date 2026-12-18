@@ -30,6 +30,7 @@ interface DashboardUser {
   email: string | null;
   createdAt: string;
   deletedAt: string | null;
+  organizations?: Array<{ id: string; name: string; role: string }>;
 }
 
 export function UsersPage() {
@@ -126,6 +127,7 @@ export function UsersPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Email</TableHead>
+                  <TableHead>Organizations</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>MFA</TableHead>
                   <TableHead>Last Login</TableHead>
@@ -151,6 +153,19 @@ export function UsersPage() {
                       >
                         {user.email || 'Pending user'}
                       </Link>
+                    </TableCell>
+                    <TableCell>
+                      {user.organizations && user.organizations.length > 0 ? (
+                        <div className="flex flex-wrap gap-1">
+                          {user.organizations.map((org) => (
+                            <Badge key={org.id} variant="outline" className="text-xs">
+                              {org.name} ({org.role})
+                            </Badge>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="text-xs text-neutral-400">None</span>
+                      )}
                     </TableCell>
                     <TableCell>
                       <Badge

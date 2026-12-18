@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ArrowLeft, Trash2, UserPlus } from 'lucide-react';
+import { ArrowLeft, Copy, Trash2, UserPlus } from 'lucide-react';
+import { apiRequest } from '../lib/api';
 import { readOrganizationFields, useOrganizations, type OrgRole } from '../lib/organization-state';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
@@ -49,6 +50,7 @@ export function OrganizationDetailPage({ params }: { params: { id: string } }) {
   const organization = organizations.find(o => o.id === params.id);
   const [isInviteOpen, setIsInviteOpen] = useState(false);
   const [inviteError, setInviteError] = useState('');
+  const [lastInviteUrl, setLastInviteUrl] = useState<string | null>(null);
   const [settingsError, setSettingsError] = useState<string | null>(null);
 
   if (!organization) {
@@ -61,8 +63,9 @@ export function OrganizationDetailPage({ params }: { params: { id: string } }) {
     );
   }
 
-  const handleInviteMember = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleInviteMember = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setInviteError('');
     const formData = new FormData(e.currentTarget);
     const email = String(formData.get('email') ?? '').trim().toLowerCase();
     const role: OrgRole = formData.get('role') === 'admin' ? 'admin' : 'member';
@@ -72,31 +75,56 @@ export function OrganizationDetailPage({ params }: { params: { id: string } }) {
       return;
     }
 
-    const newMember = {
-      id: crypto.randomUUID(),
-      email,
-      role,
-      joinedAt: new Date().toISOString(),
-    };
-
-    update(params.id, (current) => ({ ...current, members: [...current.members, newMember] }));
-    setIsInviteOpen(false);
-    toast.success('Demo member added. No email was sent.');
+    try {
+      const res = await apiRequest<{ inviteUrl: string; emailSent: boolean }>(
+        `/v1/orgs/${organization.id}/invite`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ email, role }),
+        }
+      );
+      setLastInviteUrl(res.inviteUrl);
+      setIsInviteOpen(false);
+      toast.success(
+        res.emailSent
+          ? `Invitation email sent to ${email}`
+          : 'Invitation link created! Copy and share the joining link below.'
+      );
+    } catch (err: any) {
+      setInviteError(err?.message || 'Failed to send invitation.');
+    }
   };
 
-  const handleRemoveMember = (memberId: string) => {
-    update(params.id, (current) => ({ ...current, members: current.members.filter((member) => (
-      member.id !== memberId || member.role === 'owner'
-    )) }));
-    toast.success('Member removed from organization');
+  const handleRemoveMember = async (memberId: string) => {
+    try {
+      await apiRequest(`/v1/orgs/${organization.id}/members/${memberId}`, { method: 'DELETE' });
+      update(params.id, (current) => ({
+        ...current,
+        members: current.members.filter((member) => member.id !== memberId || member.role === 'owner'),
+      }));
+      toast.success('Member removed from organization');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to remove member');
+    }
   };
 
-  const handleChangeRole = (memberId: string, newRole: string) => {
+  const handleChangeRole = async (memberId: string, newRole: string) => {
     if (newRole !== 'admin' && newRole !== 'member') return;
-    update(params.id, (current) => ({ ...current, members: current.members.map((member) => (
-      member.id === memberId && member.role !== 'owner' ? { ...member, role: newRole } : member
-    )) }));
-    toast.success('Member role updated');
+    try {
+      await apiRequest(`/v1/orgs/${organization.id}/members/${memberId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ role: newRole }),
+      });
+      update(params.id, (current) => ({
+        ...current,
+        members: current.members.map((member) =>
+          member.id === memberId && member.role !== 'owner' ? { ...member, role: newRole } : member
+        ),
+      }));
+      toast.success('Member role updated');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to update member role');
+    }
   };
 
   const handleSaveSettings = (event: React.FormEvent<HTMLFormElement>) => {
@@ -142,7 +170,7 @@ export function OrganizationDetailPage({ params }: { params: { id: string } }) {
                 <div>
                   <h2 className="font-display text-lg font-bold">Members</h2>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    {organization.members.length} {organization.members.length === 1 ? 'member' : 'members'} in this demo organization.
+                    {organization.members.length} {organization.members.length === 1 ? 'member' : 'members'} in this organization.
                   </p>
                 </div>
 
@@ -150,13 +178,13 @@ export function OrganizationDetailPage({ params }: { params: { id: string } }) {
                   <DialogTrigger asChild>
                     <Button className="min-h-11 bg-brand-action text-brand-action-ink hover:bg-brand-action/90">
                       <UserPlus aria-hidden="true" />
-                      Add demo member
+                      Invite member
                     </Button>
                   </DialogTrigger>
                   <DialogContent className="[&>button:last-child]:grid [&>button:last-child]:size-11 [&>button:last-child]:place-items-center">
                     <DialogHeader>
-                      <DialogTitle className="pr-10">Add demo member</DialogTitle>
-                      <DialogDescription>This updates the demo only. No invitation email is sent.</DialogDescription>
+                      <DialogTitle className="pr-10">Invite member</DialogTitle>
+                      <DialogDescription>Send an invitation email with a joining link. When the user signs in, their account will automatically join this organization.</DialogDescription>
                     </DialogHeader>
                     <form onSubmit={handleInviteMember} className="space-y-4 mt-4">
                       <div>
@@ -195,6 +223,27 @@ export function OrganizationDetailPage({ params }: { params: { id: string } }) {
                   </DialogContent>
                 </Dialog>
               </div>
+
+              {lastInviteUrl && (
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold text-emerald-400">Invitation Joining Link Ready</p>
+                    <p className="truncate font-mono text-xs text-muted-foreground">{lastInviteUrl}</p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      navigator.clipboard.writeText(lastInviteUrl);
+                      toast.success('Joining link copied');
+                    }}
+                  >
+                    <Copy className="mr-1.5 size-3.5" />
+                    Copy link
+                  </Button>
+                </div>
+              )}
 
               <Table>
                 <TableHeader>

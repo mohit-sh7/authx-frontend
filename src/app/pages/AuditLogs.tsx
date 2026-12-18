@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { Search, Filter, Download } from 'lucide-react';
+import { Search, Filter, Download, FileText } from 'lucide-react';
 import { apiRequest, ProjectSummary } from '../lib/api';
 import { EmptyWorkspaceState } from '../components/EmptyWorkspaceState';
+import { exportActivityCsv, exportActivityPdf } from '../lib/export-activity';
 import { Card } from '../components/ui/card';
 import { Input } from '../components/ui/input';
 import { Button } from '../components/ui/button';
@@ -86,10 +87,18 @@ export function AuditLogsPage() {
     return matchesSearch && matchesEventType;
   });
 
-  const handleExport = () => {
-    toast.success('Exporting audit logs...', {
-      description: 'Your CSV file will download shortly',
+  const handleExportCsv = () => {
+    exportActivityCsv(filteredEvents, 'authx-audit-logs.csv');
+    toast.success('CSV report downloaded');
+  };
+
+  const handleExportPdf = () => {
+    exportActivityPdf(filteredEvents, {
+      title: 'AuthX Audit & Activity Report',
+      subtitle: `Filter: ${selectedEventType === 'all' ? 'All Events' : selectedEventType}${searchQuery ? ` | Search: "${searchQuery}"` : ''}`,
+      filename: 'authx-audit-report.pdf',
     });
+    toast.success('PDF report downloaded');
   };
 
   const getEventColor = (event: string) => {
@@ -140,10 +149,16 @@ export function AuditLogsPage() {
               </SelectContent>
             </Select>
 
-            <Button variant="outline" onClick={handleExport}>
-              <Download className="w-4 h-4 mr-2" />
-              Export
-            </Button>
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={handleExportCsv} disabled={filteredEvents.length === 0}>
+                <Download className="w-4 h-4 mr-2" />
+                Export CSV
+              </Button>
+              <Button variant="outline" onClick={handleExportPdf} disabled={filteredEvents.length === 0}>
+                <FileText className="w-4 h-4 mr-2" />
+                Export PDF
+              </Button>
+            </div>
           </div>
 
           <div className="overflow-x-auto">

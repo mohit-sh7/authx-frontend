@@ -11,10 +11,18 @@ export function HostedAuthPage({ projectId }: { projectId: string }) {
   const initialKey = params.get('projectKey') || '';
   const redirectUri = params.get('redirectUri') || '';
   const oauthToken = params.get('accessToken') || '';
+  const inviteToken = params.get('invite') || '';
+  const magicToken = params.get('magicToken') || '';
 
   const [projectKey, setProjectKey] = useState(initialKey);
   const [config, setConfig] = useState<ProjectPublicConfig | null>(null);
-  const [loading, setLoading] = useState(Boolean(initialKey));
+  const [inviteInfo, setInviteInfo] = useState<{
+    orgId: string;
+    orgName: string;
+    email: string;
+    role: string;
+  } | null>(null);
+  const [loading, setLoading] = useState(Boolean(initialKey || inviteToken));
   const [error, setError] = useState('');
   const [statusMsg, setStatusMsg] = useState(
     oauthToken ? 'Signed in successfully via OAuth!' : ''
@@ -23,6 +31,13 @@ export function HostedAuthPage({ projectId }: { projectId: string }) {
   const [mode, setMode] = useState<'login' | 'register' | 'magic'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [mfaToken, setMfaToken] = useState<string | null>(null);
+  const [mfaCode, setMfaCode] = useState('');
+  const [mfaHint, setMfaHint] = useState('');
+  const [signedInInfo, setSignedInInfo] = useState<{
+    userId: string;
+    organizations: Array<{ id: string; name: string; role: string }>;
+  } | null>(null);
 
   async function loadConfig(key: string) {
     if (!key.trim()) return;
@@ -47,54 +62,166 @@ export function HostedAuthPage({ projectId }: { projectId: string }) {
   useEffect(() => {
     if (initialKey) {
       void loadConfig(initialKey);
+    } else if (inviteToken) {
+      setLoading(true);
+      fetch(`${API_BASE}/v1/auth/invite/${encodeURIComponent(inviteToken)}`)
+        .then(async (r) => {
+          const d = await r.json();
+          if (!r.ok) throw new Error(d?.error || 'Invalid or expired invite');
+          setConfig(d.config);
+          setInviteInfo(d.invite);
+          if (d.invite?.email) setEmail(d.invite.email);
+        })
+        .catch((err: any) => setError(err?.message || 'Unable to load invitation'))
+        .finally(() => setLoading(false));
     }
   }, [projectId]);
 
-  async function handleSubmit(e: FormEvent) {
+  useEffect(() => {
+    if (!magicToken || !projectKey.trim()) return;
+    fetch(`${API_BASE}/v1/auth/magic-link/verify`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-project-key': projectKey.trim(),
+      },
+      body: JSON.stringify({ token: magicToken, inviteToken: inviteToken || undefined }),
+    })
+      .then(async (r) => {
+        const d = await r.json();
+        if (!r.ok) throw new Error(d?.error || 'Invalid magic link');
+        setStatusMsg('Signed in via magic link!');
+        if (d.userId) setSignedInInfo({ userId: d.userId, organizations: d.organizations || [] });
+      })
+      .catch((err: any) => setError(err?.message || 'Magic link verification failed'));
+  }, [magicToken, projectKey]);
+
+  async function handleMfaVerify(e: FormEvent) {
     e.preventDefault();
-    if (!projectKey.trim()) return;
+    if (!mfaToken) return;
     setError('');
     setStatusMsg('');
+    try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (projectKey.trim()) headers['x-project-key'] = projectKey.trim();
+      const res = await fetch(`${API_BASE}/v1/auth/mfa/verify`, {
+        method: 'POST',
+        credentials: 'include',
+        headers,
+        body: JSON.stringify({ mfaToken, code: mfaCode.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || 'Invalid verification code');
+      setMfaToken(null);
+      setMfaCode('');
+      setStatusMsg('MFA verified! Signed in successfully.');
+      if (data.userId) {
+        setSignedInInfo({ userId: data.userId, organizations: data.organizations || [] });
+      }
+      if (redirectUri && data?.accessToken) {
+        const target = new URL(redirectUri);
+        target.searchParams.set('accessToken', data.accessToken);
+        window.location.href = target.toString();
+      }
+    } catch (err: any) {
+      setError(err?.message || 'MFA verification failed');
+    }
+  }
+
+  async function handleResendMfa() {
+    if (!mfaToken) return;
+    setError('');
+    try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (projectKey.trim()) headers['x-project-key'] = projectKey.trim();
+      const res = await fetch(`${API_BASE}/v1/auth/mfa/send`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ mfaToken }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || 'Failed to resend code');
+      setMfaHint(
+        data.emailSent
+          ? 'A new 6-digit verification code was sent to your email.'
+          : data.devOtp
+            ? `Email provider not configured — dev verification code: ${data.devOtp}`
+            : 'Verification code regenerated.'
+      );
+    } catch (err: any) {
+      setError(err?.message || 'Failed to resend code');
+    }
+  }
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (!projectKey.trim() && !inviteToken) return;
+    setError('');
+    setStatusMsg('');
+
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (projectKey.trim()) headers['x-project-key'] = projectKey.trim();
 
     try {
       if (mode === 'magic') {
         const res = await fetch(`${API_BASE}/v1/auth/magic-link/request`, {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-project-key': projectKey.trim(),
-          },
-          body: JSON.stringify({ email }),
+          headers,
+          body: JSON.stringify({ email, inviteToken: inviteToken || undefined }),
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data?.error || 'Failed to send magic link');
-        setStatusMsg('Magic login link sent! Check your email or backend dev console.');
+        setStatusMsg(
+          data.emailSent
+            ? 'Magic login link sent to your email!'
+            : 'Magic link generated! Check backend logs or use your configured email provider.'
+        );
         return;
       }
 
       const path = mode === 'login' ? '/v1/auth/login' : '/v1/auth/register';
       const body =
         mode === 'login'
-          ? { identifier: email, credential: password }
-          : { email, password };
+          ? { identifier: email, credential: password, inviteToken: inviteToken || undefined }
+          : { email, password, inviteToken: inviteToken || undefined };
 
       const res = await fetch(`${API_BASE}${path}`, {
         method: 'POST',
         credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-project-key': projectKey.trim(),
-        },
+        headers,
         body: JSON.stringify(body),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || 'Authentication failed');
 
+      if (data?.mfaRequired && data?.mfaToken) {
+        setMfaToken(data.mfaToken);
+        setMfaHint(
+          data.emailSent
+            ? 'We sent a 6-digit verification code to your email.'
+            : data.devOtp
+              ? `Email provider not configured — dev verification code: ${data.devOtp}`
+              : 'Enter your 6-digit MFA code.'
+        );
+        return;
+      }
+
       if (mode === 'register') {
-        setStatusMsg('Account created! You can now sign in.');
+        setStatusMsg(
+          inviteInfo
+            ? `Account created (${data.userId}) and added to ${inviteInfo.orgName}! You can now sign in.`
+            : 'Account created! You can now sign in.'
+        );
+        if (data.userId) {
+          setSignedInInfo({ userId: data.userId, organizations: data.organizations || [] });
+        }
         setMode('login');
       } else {
         setStatusMsg('Signed in successfully!');
+        if (data.userId) {
+          setSignedInInfo({ userId: data.userId, organizations: data.organizations || [] });
+        }
         if (redirectUri && data?.accessToken) {
           const target = new URL(redirectUri);
           target.searchParams.set('accessToken', data.accessToken);
@@ -167,6 +294,17 @@ export function HostedAuthPage({ projectId }: { projectId: string }) {
           </div>
         )}
 
+        {inviteInfo && (
+          <div className="mb-4 p-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-sm">
+            <p className="font-semibold text-emerald-500">
+              Invited to join {inviteInfo.orgName} ({inviteInfo.role})
+            </p>
+            <p className="text-xs opacity-80 mt-0.5">
+              Sign in or create an account below to accept your invitation.
+            </p>
+          </div>
+        )}
+
         {error && (
           <div className="mb-4 p-3 rounded-xl border border-red-500/30 bg-red-500/10 text-sm text-red-500 flex items-center gap-2">
             <CircleAlert className="w-4 h-4 shrink-0" />
@@ -181,7 +319,65 @@ export function HostedAuthPage({ projectId }: { projectId: string }) {
           </div>
         )}
 
-        {config && (
+        {signedInInfo && (
+          <div className="mb-4 p-3 rounded-xl border border-neutral-500/30 bg-neutral-500/10 text-xs space-y-1">
+            <p>
+              <span className="opacity-70">User ID:</span>{' '}
+              <code className="font-mono">{signedInInfo.userId}</code>
+            </p>
+            <p>
+              <span className="opacity-70">Organizations:</span>{' '}
+              {signedInInfo.organizations.length > 0
+                ? signedInInfo.organizations.map((o) => `${o.name} (${o.role})`).join(', ')
+                : 'None'}
+            </p>
+          </div>
+        )}
+
+        {config && mfaToken && (
+          <form onSubmit={handleMfaVerify} className="space-y-4">
+            <div className="p-3 rounded-xl border border-indigo-500/30 bg-indigo-500/10 text-xs">
+              {mfaHint}
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="mfa-code">6-digit Verification Code</Label>
+              <Input
+                id="mfa-code"
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                required
+                placeholder="123456"
+                value={mfaCode}
+                onChange={(e) => setMfaCode(e.target.value)}
+              />
+            </div>
+            <Button
+              type="submit"
+              className="w-full h-11 text-white font-semibold"
+              style={{ backgroundColor: primaryColor }}
+            >
+              Verify & Sign In
+            </Button>
+            <div className="flex justify-between text-xs opacity-80">
+              <button type="button" onClick={handleResendMfa} className="underline">
+                Resend code
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMfaToken(null);
+                  setMfaCode('');
+                }}
+                className="underline"
+              >
+                Back to sign in
+              </button>
+            </div>
+          </form>
+        )}
+
+        {config && !mfaToken && (
           <div className="space-y-5">
             {(config.providers.google.enabled || config.providers.github.enabled) && (
               <div className="space-y-2.5">

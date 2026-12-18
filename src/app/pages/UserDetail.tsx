@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { ArrowLeft, Shield, Activity, Trash2 } from 'lucide-react';
+import { ArrowLeft, Shield, Activity, Trash2, Download, FileText } from 'lucide-react';
 import { apiRequest } from '../lib/api';
+import { exportActivityCsv, exportActivityPdf } from '../lib/export-activity';
 import { Card } from '../components/ui/card';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
@@ -26,6 +27,7 @@ interface DetailUser {
   email: string | null;
   createdAt: string;
   deletedAt: string | null;
+  organizations?: Array<{ id: string; name: string; role: string }>;
 }
 interface DetailSession {
   id: string;
@@ -167,9 +169,23 @@ export function UserDetailPage({ params }: { params: { id: string } }) {
                 <span className="text-neutral-500">Project ID</span>
                 <span className="font-mono text-xs">{user.projectId}</span>
               </div>
-              <div className="flex justify-between py-2">
+              <div className="flex justify-between py-2 border-b">
                 <span className="text-neutral-500">Created</span>
                 <span className="text-neutral-600">{user.createdAt ? new Date(user.createdAt).toLocaleDateString() : '—'}</span>
+              </div>
+              <div className="pt-2">
+                <span className="text-neutral-500 block mb-2">Organizations</span>
+                {user.organizations && user.organizations.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {user.organizations.map((org) => (
+                      <Badge key={org.id} variant="outline" className="text-xs">
+                        {org.name} · {org.role}
+                      </Badge>
+                    ))}
+                  </div>
+                ) : (
+                  <span className="text-xs text-neutral-400">No organization memberships</span>
+                )}
               </div>
             </div>
             <div className="mt-6 space-y-2">
@@ -263,7 +279,43 @@ export function UserDetailPage({ params }: { params: { id: string } }) {
 
               <TabsContent value="activity">
                 <Card className="p-6">
-                  <h3 className="font-semibold mb-4">Recent Activity</h3>
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <h3 className="font-semibold">Recent Activity</h3>
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={userAuditEvents.length === 0}
+                        onClick={() =>
+                          exportActivityCsv(
+                            userAuditEvents.map((e) => ({ ...e, projectId: user.projectId })),
+                            `user-${user.id}-activity.csv`
+                          )
+                        }
+                      >
+                        <Download className="w-4 h-4 mr-1.5" />
+                        CSV
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={userAuditEvents.length === 0}
+                        onClick={() =>
+                          exportActivityPdf(
+                            userAuditEvents.map((e) => ({ ...e, projectId: user.projectId })),
+                            {
+                              title: `User Activity Report — ${displayEmail}`,
+                              subtitle: `User ID: ${user.id} | Project: ${user.projectId}`,
+                              filename: `user-${user.id}-activity.pdf`,
+                            }
+                          )
+                        }
+                      >
+                        <FileText className="w-4 h-4 mr-1.5" />
+                        PDF
+                      </Button>
+                    </div>
+                  </div>
                   <div className="space-y-4">
                     {userAuditEvents.length === 0 ? (
                       <p className="text-sm text-neutral-500">No audit events recorded for this user.</p>

@@ -24,7 +24,13 @@ export function OrganizationProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     apiRequest<{
-      organizations: Array<{ id: string; projectId: string; name: string; createdAt: string }>;
+      organizations: Array<{
+        id: string;
+        projectId: string;
+        name: string;
+        createdAt: string;
+        members?: OrgMember[];
+      }>;
     }>('/v1/orgs')
       .then((res) => {
         if (!active) return;
@@ -34,7 +40,7 @@ export function OrganizationProvider({ children }: { children: ReactNode }) {
           name: o.name || 'Organization',
           slug: (o.name || 'org').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
           role: 'owner',
-          members: [],
+          members: o.members || [],
           apiKeys: [],
         }));
         setOrganizations(mapped);
