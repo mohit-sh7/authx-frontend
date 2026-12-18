@@ -119,8 +119,8 @@ export function HeroSection({
     'Identity',
     'Infrastructure',
     'with',
-    'Real-Time',
-    'Animation',
+    'Multi-Tenant',
+    'Security',
   ];
 
   return (
@@ -157,7 +157,7 @@ export function HeroSection({
           </div>
 
           <h1
-            aria-label="Next-Generation Identity Infrastructure with Real-Time Animation"
+            aria-label="Next-Generation Identity Infrastructure with Multi-Tenant Security"
             className="font-headline text-display-lg-mobile md:text-display-lg text-ink text-balance"
           >
             {heroHeadlineWords.map((word, idx) => (
