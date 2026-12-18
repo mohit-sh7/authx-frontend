@@ -50,19 +50,19 @@ export function EmptyWorkspaceState({
         aria-hidden="true"
         animate={{ opacity: [0.35, 0.6, 0.35], scale: [1, 1.06, 1] }}
         transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
-        className="pointer-events-none absolute -top-24 left-1/2 h-56 w-96 -translate-x-1/2 rounded-full bg-gradient-to-r from-indigo-500/20 via-fuchsia-500/20 to-cyan-500/20 blur-3xl"
+        className="pointer-events-none absolute -top-24 left-1/2 h-56 w-96 -translate-x-1/2 rounded-full bg-gradient-to-r from-emerald-500/20 via-green-500/15 to-black/25 blur-3xl"
       />
 
       <div className="relative mx-auto max-w-md space-y-5">
         <motion.div
           animate={{ y: [0, -4, 0] }}
           transition={{ duration: 3.2, repeat: Infinity, ease: 'easeInOut' }}
-          className="mx-auto grid size-16 place-items-center rounded-2xl bg-gradient-to-br from-indigo-500/15 via-fuchsia-500/15 to-cyan-500/15 ring-1 ring-indigo-500/25"
+          className="mx-auto grid size-16 place-items-center rounded-2xl bg-gradient-to-br from-emerald-500/15 via-green-500/15 to-neutral-950/30 ring-1 ring-emerald-500/30"
         >
           {isOrg ? (
-            <Building2 className="size-7 text-indigo-500" aria-hidden="true" />
+            <Building2 className="size-7 text-emerald-400" aria-hidden="true" />
           ) : (
-            <FolderKanban className="size-7 text-indigo-500" aria-hidden="true" />
+            <FolderKanban className="size-7 text-emerald-400" aria-hidden="true" />
           )}
         </motion.div>
 
@@ -83,7 +83,7 @@ export function EmptyWorkspaceState({
               animate={{ backgroundPosition: ['0% 50%', '100% 50%', '0% 50%'] }}
               transition={{ duration: 4, repeat: Infinity, ease: 'linear' }}
               style={{ backgroundSize: '200% 200%' }}
-              className="absolute -inset-1 rounded-2xl bg-gradient-to-r from-indigo-500 via-fuchsia-500 to-cyan-400 opacity-60 blur-md transition-opacity duration-300 group-hover:opacity-95"
+              className="absolute -inset-1 rounded-2xl bg-gradient-to-r from-emerald-500 via-green-400 to-emerald-600 opacity-65 blur-md transition-opacity duration-300 group-hover:opacity-100"
             />
             <motion.button
               type="button"
@@ -96,9 +96,9 @@ export function EmptyWorkspaceState({
                 scale: { type: 'spring', stiffness: 420, damping: 24 },
               }}
               style={{ backgroundSize: '200% 200%' }}
-              className="relative inline-flex min-h-12 items-center gap-2.5 rounded-xl bg-gradient-to-r from-indigo-600 via-fuchsia-600 to-cyan-500 px-6 py-3 text-sm font-bold text-white shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+              className="relative inline-flex min-h-12 items-center gap-2.5 rounded-xl bg-gradient-to-r from-neutral-950 via-emerald-900 to-emerald-500 px-6 py-3 text-sm font-bold text-white ring-1 ring-emerald-400/50 shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
             >
-              <Sparkles className="size-4 animate-pulse" aria-hidden="true" />
+              <Sparkles className="size-4 animate-pulse text-emerald-300" aria-hidden="true" />
               <span>{resolvedCta}</span>
               <ArrowRight
                 className="size-4 transition-transform duration-200 group-hover:translate-x-1"
