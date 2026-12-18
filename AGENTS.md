@@ -1,16 +1,15 @@
-# Auth-as-a-Service Platform Specification
+# AuthX Frontend Console
 
-React + Vite + Tailwind CSS project running inside Figma Make.
+React + Vite + Tailwind CSS project for the AuthX developer console and hosted login UI.
 
 ## Development Server
 
-A Vite development server is always running on `$PORT` (default 8443). Source changes
-are reflected through hot reload.
+Run `npm run dev` (default port `5173`). Source changes are reflected through hot reload.
 
 ## Key Files
 
 - `src/main.tsx` - Browser entry point
-- `vite.figma.config.ts` - Figma Make wrapper configuration
+- `vite.config.ts` - Vite configuration
 - `.mise.toml` - Toolchain versions
 
 ## Project Guidelines
