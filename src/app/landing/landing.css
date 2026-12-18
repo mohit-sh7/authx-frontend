@@ -1,0 +1,523 @@
+﻿
+@theme {
+  --color-on-primary: #001B10;
+  --color-primary-soft: #003321;
+  --color-on-primary-soft: #00E8A4;
+  --color-on-secondary: #001B20;
+  --color-tertiary: #F599D1;
+  --color-on-tertiary: #24081B;
+  --color-surface: #181A19;
+  --color-on-surface: #F6F8F7;
+  --color-surface-2: #1F2120;
+  --color-ink: #F6F8F7;
+  --color-ink-2: #ABAFAD;
+  --color-line: #272B29;
+  --color-inverse: #002E1E;
+  --color-on-inverse: #F6F8F7;
+  --color-success: #61DF84;
+  --color-warning: #FFC047;
+  --color-danger: #FF676F;
+
+  --spacing-gutter-xs: 4px;
+  --spacing-gutter-sm: 8px;
+  --spacing-gutter-md: 16px;
+  --spacing-gutter-lg: 24px;
+  --spacing-gutter-xl: 32px;
+  --spacing-section: 64px;
+  --spacing-page-margin: 24px;
+
+  --font-display: "Archivo", sans-serif;
+  --font-headline: "Archivo", sans-serif;
+  --font-title: "Geist", sans-serif;
+  --font-body: "Geist", sans-serif;
+  --font-label: "Geist", sans-serif;
+
+  --text-display-lg: 56px;
+  --text-display-lg--line-height: 62px;
+  --text-display-lg--letter-spacing: -1.5px;
+  --text-display-lg--font-weight: 700;
+
+  --text-display-lg-mobile: 32px;
+  --text-display-lg-mobile--line-height: 38px;
+  --text-display-lg-mobile--letter-spacing: -0.75px;
+  --text-display-lg-mobile--font-weight: 700;
+
+  --text-display-md: 44px;
+  --text-display-md--line-height: 50px;
+  --text-display-md--letter-spacing: -1px;
+  --text-display-md--font-weight: 700;
+
+  --text-display-md-mobile: 28px;
+  --text-display-md-mobile--line-height: 34px;
+  --text-display-md-mobile--letter-spacing: -0.5px;
+  --text-display-md-mobile--font-weight: 700;
+
+  --text-headline-lg: 36px;
+  --text-headline-lg--line-height: 42px;
+  --text-headline-lg--letter-spacing: -0.75px;
+  --text-headline-lg--font-weight: 600;
+
+  --text-headline-lg-mobile: 26px;
+  --text-headline-lg-mobile--line-height: 32px;
+  --text-headline-lg-mobile--letter-spacing: -0.5px;
+  --text-headline-lg-mobile--font-weight: 600;
+
+  --text-headline-md: 24px;
+  --text-headline-md--line-height: 30px;
+  --text-headline-md--letter-spacing: -0.25px;
+  --text-headline-md--font-weight: 600;
+
+  --text-headline-sm: 20px;
+  --text-headline-sm--line-height: 26px;
+  --text-headline-sm--letter-spacing: -0.15px;
+  --text-headline-sm--font-weight: 600;
+
+  --text-title-lg: 18px;
+  --text-title-lg--line-height: 24px;
+  --text-title-lg--letter-spacing: -0.1px;
+  --text-title-lg--font-weight: 600;
+
+  --text-title-md: 16px;
+  --text-title-md--line-height: 22px;
+  --text-title-md--letter-spacing: 0px;
+  --text-title-md--font-weight: 600;
+
+  --text-body-lg: 18px;
+  --text-body-lg--line-height: 28px;
+  --text-body-lg--letter-spacing: 0px;
+  --text-body-lg--font-weight: 400;
+
+  --text-body-md: 15px;
+  --text-body-md--line-height: 23px;
+  --text-body-md--letter-spacing: 0px;
+  --text-body-md--font-weight: 400;
+
+  --text-body-sm: 13px;
+  --text-body-sm--line-height: 20px;
+  --text-body-sm--letter-spacing: 0px;
+  --text-body-sm--font-weight: 400;
+
+  --text-label-lg: 14px;
+  --text-label-lg--line-height: 20px;
+  --text-label-lg--letter-spacing: 0.1px;
+  --text-label-lg--font-weight: 600;
+
+  --text-label-md: 12px;
+  --text-label-md--line-height: 16px;
+  --text-label-md--letter-spacing: 0.2px;
+  --text-label-md--font-weight: 500;
+
+  --text-label-sm: 12px;
+  --text-label-sm--line-height: 14px;
+  --text-label-sm--letter-spacing: 0.3px;
+  --text-label-sm--font-weight: 500;
+
+  --transition-duration-state-change: 120ms;
+  --transition-duration-surface-enter: 280ms;
+  --transition-duration-ambient-drift: 12000ms;
+
+  --transition-timing-function-state-change: ease-out;
+  --transition-timing-function-surface-enter: cubic-bezier(0.2, 0, 0, 1);
+  --transition-timing-function-ambient-drift: ease-in-out;
+}
+
+.material-symbols-outlined,
+.material-symbols-rounded,
+.material-symbols-sharp,
+.material-icons {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+}
+
+@keyframes authxDriftPrimary {
+  0%, 100% {
+    transform: translate3d(-6%, -4%, 0) scale(1);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translate3d(6%, 5%, 0) scale(1.1);
+    opacity: 0.92;
+  }
+}
+
+@keyframes authxDriftSecondary {
+  0%, 100% {
+    transform: translate3d(5%, 4%, 0) scale(1.05);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translate3d(-7%, -3%, 0) scale(0.95);
+    opacity: 0.68;
+  }
+}
+
+@keyframes authxPulseRing {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.75;
+  }
+  70% {
+    transform: scale(1.18);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.18);
+    opacity: 0;
+  }
+}
+
+@keyframes authxScanLine {
+  0%, 100% {
+    transform: translateY(-42%);
+    opacity: 0.15;
+  }
+  50% {
+    transform: translateY(42%);
+    opacity: 0.95;
+  }
+}
+
+@keyframes authxScanSweep {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.9;
+  }
+  80% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+}
+
+@keyframes authxScrollChevron {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translate3d(0, 6px, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes authxOtpPop {
+  0% {
+    transform: translate3d(0, 6px, 0) scale(0.84);
+    opacity: 0;
+  }
+  65% {
+    transform: translate3d(0, -1px, 0) scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes authxCaretBlink {
+  0%, 49% {
+    opacity: 1;
+  }
+  50%, 100% {
+    opacity: 0;
+  }
+}
+
+@keyframes authxFingerprintDraw {
+  0% {
+    stroke-dashoffset: var(--fp-len, 180);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.85;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes authxFingerprintLoop {
+  0% {
+    stroke-dashoffset: var(--fp-len, 180);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.9;
+  }
+  52% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  84% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  96% {
+    stroke-dashoffset: 0;
+    opacity: 0.12;
+  }
+  100% {
+    stroke-dashoffset: var(--fp-len, 180);
+    opacity: 0;
+  }
+}
+
+.authx-hero-gradient-a {
+  background: radial-gradient(ellipse 65% 55% at 50% 35%, #003321 0%, #002E1E 35%, rgba(5, 6, 6, 0) 75%);
+  animation: authxDriftPrimary 12s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.authx-hero-gradient-b {
+  background: radial-gradient(ellipse 50% 45% at 75% 20%, rgba(0, 232, 164, 0.16) 0%, rgba(0, 46, 30, 0.28) 45%, rgba(5, 6, 6, 0) 78%);
+  animation: authxDriftSecondary 15s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.authx-cursor-orb {
+  width: 760px;
+  height: 760px;
+  margin-left: -380px;
+  margin-top: -380px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(0, 232, 164, 0.22) 0%, rgba(0, 51, 33, 0.42) 32%, rgba(0, 46, 30, 0.18) 54%, rgba(5, 6, 6, 0) 72%);
+  will-change: transform, opacity;
+  transition: opacity 300ms ease-out;
+}
+
+.authx-pulse-ring {
+  animation: authxPulseRing 2.8s cubic-bezier(0.2, 0, 0, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.authx-scan-line {
+  animation: authxScanLine 2.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.authx-scroll-chevron {
+  animation: authxScrollChevron 1.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.authx-otp-pop {
+  animation: authxOtpPop 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.authx-caret-blink {
+  animation: authxCaretBlink 900ms steps(1, end) infinite;
+}
+
+.authx-fp-ridge {
+  stroke-dasharray: var(--fp-len, 180);
+  stroke-dashoffset: 0;
+  animation: authxFingerprintDraw 1.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.authx-fp-ridge-slow {
+  stroke-dasharray: var(--fp-len, 180);
+  stroke-dashoffset: 0;
+  animation: authxFingerprintLoop 5.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.authx-scan-sweep {
+  animation: authxScanSweep 3.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.authx-reveal {
+  opacity: 0;
+  transform: translate3d(0, 20px, 0);
+  transition:
+    opacity 520ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 520ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform, opacity;
+}
+
+.authx-reveal[data-visible='true'] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+@keyframes authxMarquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.authx-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: authxMarquee 24s linear infinite;
+  will-change: transform;
+}
+
+.group:hover .authx-marquee-track {
+  animation-play-state: paused;
+}
+
+.authx-marquee-mask {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    black 14%,
+    black 86%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    black 14%,
+    black 86%,
+    transparent 100%
+  );
+}
+
+@keyframes authxWordAppear {
+  0% {
+    opacity: 0;
+    filter: blur(6px);
+    transform: translate3d(0, 14px, 0);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0);
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes authxHeroRise {
+  0% {
+    opacity: 0;
+    filter: blur(4px);
+    transform: translate3d(0, 16px, 0);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0);
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes authxHeroCardIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 20px, 0) scale(0.975);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.authx-word-appear {
+  display: inline-block;
+  animation: authxWordAppear 720ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity, filter;
+}
+
+.authx-hero-rise {
+  animation: authxHeroRise 780ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity, filter;
+}
+
+.authx-hero-card-in {
+  animation: authxHeroCardIn 840ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+@keyframes authxShimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.authx-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.authx-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(47, 226, 155, 0.25), transparent);
+  transform: translateX(-100%);
+  animation: authxShimmer 2.6s infinite;
+}
+
+@keyframes authxMemberAppear {
+  0% {
+    opacity: 0;
+    transform: translate3d(-12px, 8px, 0) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.authx-member-appear {
+  animation: authxMemberAppear 440ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .authx-hero-gradient-a,
+  .authx-hero-gradient-b,
+  .authx-pulse-ring,
+  .authx-scan-line,
+  .authx-scan-sweep,
+  .authx-scroll-chevron,
+  .authx-otp-pop,
+  .authx-caret-blink,
+  .authx-fp-ridge,
+  .authx-fp-ridge-slow,
+  .authx-marquee-track,
+  .authx-word-appear,
+  .authx-hero-rise,
+  .authx-hero-card-in,
+  .authx-member-appear,
+  .authx-shimmer::after {
+    animation: none !important;
+    stroke-dashoffset: 0 !important;
+    opacity: 1 !important;
+    filter: none !important;
+    transform: none !important;
+  }
+  .authx-cursor-orb,
+  .authx-reveal {
+    transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+.authx-landing {
+  --primary: #00E8A4;
+  --secondary: #00D8EA;
+  --background: #050606;
+  color-scheme: dark;
+}
+

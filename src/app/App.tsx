@@ -16,11 +16,15 @@ import { HostedAuthPage } from './pages/HostedAuth';
 import { Toaster } from './components/ui/sonner';
 import { ThemeProvider } from './lib/theme-provider';
 import { SignInPage } from './pages/SignIn';
+import { LandingPage } from './pages/Landing';
 import { OrganizationProvider } from './lib/organization-state';
 import { apiRequest, getAccessToken, setAccessToken } from './lib/api';
 
 export default function App() {
   const [signedIn, setSignedIn] = useState(() => Boolean(getAccessToken()));
+  const [showSignIn, setShowSignIn] = useState(
+    () => window.location.pathname === '/signin' || window.location.pathname === '/login'
+  );
 
   useEffect(() => {
     if (window.location.pathname === '/oauth/callback') {
@@ -52,7 +56,19 @@ export default function App() {
   }
 
   if (!signedIn) {
-    return <ThemeProvider><SignInPage onSignIn={() => updateSession(true)} /></ThemeProvider>;
+    if (showSignIn) {
+      return <ThemeProvider><SignInPage onSignIn={() => updateSession(true)} /></ThemeProvider>;
+    }
+    return (
+      <ThemeProvider>
+        <LandingPage
+          onNavigateToSignIn={() => {
+            window.history.pushState({}, '', '/signin');
+            setShowSignIn(true);
+          }}
+        />
+      </ThemeProvider>
+    );
   }
 
   return (
