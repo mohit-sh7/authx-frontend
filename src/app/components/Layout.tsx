@@ -18,7 +18,17 @@ import {
 import { Button } from './ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from './ui/sheet';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from './ui/dialog';
+import { Input } from './ui/input';
+import { Label } from './ui/label';
 import { ThemeToggle } from './ThemeToggle';
+import { apiRequest } from '../lib/api';
+import { toast } from 'sonner';
+
+interface PlatformUserProfile {
+  id: string;
+  name: string;
+  email: string;
+}
 
 interface LayoutProps {
   children: ReactNode;
@@ -45,7 +55,142 @@ const groups = [
 const matches = (current: string, path: string) =>
   current === path || current.startsWith(`${path}/`) || (current === '/' && path === '/dashboard');
 
-function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
+function AccountCard({
+  user,
+  onUserUpdated,
+  onSignOut,
+}: {
+  user: PlatformUserProfile | null;
+  onUserUpdated: (next: PlatformUserProfile) => void;
+  onSignOut: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [nameInput, setNameInput] = useState(user?.name ?? '');
+  const [saving, setSaving] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  useEffect(() => {
+    if (user?.name) setNameInput(user.name);
+  }, [user?.name]);
+
+  const displayName = user?.name || 'User';
+  const displayEmail = user?.email || 'Loading...';
+  const initials = displayName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() ?? '')
+    .join('') || 'U';
+
+  async function handleSaveName() {
+    if (!nameInput.trim()) return;
+    setSaving(true);
+    try {
+      const updated = await apiRequest<PlatformUserProfile>('/v1/platform/auth/me', {
+        method: 'PATCH',
+        body: JSON.stringify({ name: nameInput.trim() }),
+      });
+      onUserUpdated(updated);
+      toast.success('Account name updated');
+      setOpen(false);
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to update profile');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDeleteAccount() {
+    setSaving(true);
+    try {
+      await apiRequest('/v1/platform/auth/me', { method: 'DELETE' });
+      toast.success('Account deleted');
+      setOpen(false);
+      onSignOut();
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to delete account');
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => { setOpen(next); setConfirmDelete(false); }}>
+      <DialogTrigger asChild>
+        <button
+          type="button"
+          className="mx-3 mb-3 mt-4 flex w-[calc(100%-1.5rem)] items-center gap-2.5 rounded-xl border bg-background p-2.5 text-left transition-colors hover:border-signal/50 hover:bg-signal-soft/30"
+          aria-label="Account settings"
+        >
+          <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-tone-lavender-soft text-sm font-bold text-tone-lavender">
+            {initials}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold">{displayName}</p>
+            <p className="truncate text-xs text-muted-foreground">{displayEmail}</p>
+          </div>
+        </button>
+      </DialogTrigger>
+      <DialogContent className="rounded-2xl bg-card p-5 sm:max-w-md">
+        <DialogTitle className="font-display text-lg font-extrabold">Account Settings</DialogTitle>
+        <DialogDescription>Manage your AuthX console profile and session.</DialogDescription>
+        <div className="mt-3 space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="acct-email">Email</Label>
+            <Input id="acct-email" value={displayEmail} disabled />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="acct-name">Display Name</Label>
+            <div className="flex gap-2">
+              <Input
+                id="acct-name"
+                value={nameInput}
+                onChange={(e) => setNameInput(e.target.value)}
+                placeholder="Your name"
+              />
+              <Button type="button" onClick={handleSaveName} disabled={saving || !nameInput.trim()}>
+                {saving ? 'Saving...' : 'Save'}
+              </Button>
+            </div>
+          </div>
+          {user?.id && (
+            <div className="space-y-1">
+              <Label>Account ID</Label>
+              <code className="block truncate rounded border bg-background px-2.5 py-1.5 text-xs text-muted-foreground">
+                {user.id}
+              </code>
+            </div>
+          )}
+          <div className="flex items-center justify-between border-t pt-4">
+            <Button type="button" variant="outline" onClick={onSignOut}>
+              <LogOut className="mr-2 size-4" /> Sign out
+            </Button>
+            {!confirmDelete ? (
+              <Button type="button" variant="ghost" className="text-red-500 hover:text-red-600" onClick={() => setConfirmDelete(true)}>
+                Delete account
+              </Button>
+            ) : (
+              <Button type="button" variant="destructive" disabled={saving} onClick={handleDeleteAccount}>
+                Confirm delete
+              </Button>
+            )}
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Sidebar({
+  onNavigate,
+  user,
+  onUserUpdated,
+  onSignOut,
+}: {
+  onNavigate?: () => void;
+  user: PlatformUserProfile | null;
+  onUserUpdated: (next: PlatformUserProfile) => void;
+  onSignOut: () => void;
+}) {
   const { currentPath } = useRouter();
 
   return (
@@ -76,15 +221,20 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           </div>
         ))}
       </nav>
-      <div className="mx-3 mb-3 mt-4 flex items-center gap-2.5 rounded-xl border bg-background p-2.5">
-        <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-tone-lavender-soft text-sm font-bold text-tone-lavender">AU</span>
-        <div className="min-w-0"><p className="text-sm font-semibold">Admin User</p><p className="truncate text-sm text-muted-foreground">admin@authx.io</p></div>
-      </div>
+      <AccountCard user={user} onUserUpdated={onUserUpdated} onSignOut={onSignOut} />
     </div>
   );
 }
 
-function MobileSidebar() {
+function MobileSidebar({
+  user,
+  onUserUpdated,
+  onSignOut,
+}: {
+  user: PlatformUserProfile | null;
+  onUserUpdated: (next: PlatformUserProfile) => void;
+  onSignOut: () => void;
+}) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -97,7 +247,7 @@ function MobileSidebar() {
       <SheetContent side="left" className="w-72 max-w-[90vw] p-0 text-foreground motion-reduce:animate-none">
         <SheetTitle className="sr-only">Console navigation</SheetTitle>
         <SheetDescription className="sr-only">Browse AuthX workspace pages.</SheetDescription>
-        <Sidebar onNavigate={() => setOpen(false)} />
+        <Sidebar onNavigate={() => setOpen(false)} user={user} onUserUpdated={onUserUpdated} onSignOut={onSignOut} />
       </SheetContent>
     </Sheet>
   );
@@ -185,6 +335,16 @@ function QuickNavigation() {
 export function Layout({ children, onSignOut }: LayoutProps) {
   const { currentPath } = useRouter();
   const mainRef = useRef<HTMLElement>(null);
+  const [user, setUser] = useState<PlatformUserProfile | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    apiRequest<PlatformUserProfile>('/v1/platform/auth/me')
+      .then((res) => { if (active) setUser(res); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
   useEffect(() => {
     if (mainRef.current) mainRef.current.scrollTop = 0;
     mainRef.current?.focus({ preventScroll: true });
@@ -193,11 +353,11 @@ export function Layout({ children, onSignOut }: LayoutProps) {
   return (
     <div className="flex h-dvh overflow-hidden bg-background">
       <aside className="hidden w-56 shrink-0 border-r md:block">
-        <Sidebar />
+        <Sidebar user={user} onUserUpdated={setUser} onSignOut={onSignOut} />
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex min-h-16 shrink-0 items-center gap-2 border-b bg-card px-3 sm:px-6 lg:px-8">
-          <div className="md:hidden"><MobileSidebar /></div>
+          <div className="md:hidden"><MobileSidebar user={user} onUserUpdated={setUser} onSignOut={onSignOut} /></div>
           <div className="flex min-w-0 items-center gap-2 text-sm">
             <span className="hidden text-muted-foreground sm:inline">Workspace</span>
             <ChevronRight className="hidden size-4 text-muted-foreground sm:block" aria-hidden="true" />
@@ -205,8 +365,8 @@ export function Layout({ children, onSignOut }: LayoutProps) {
           </div>
           <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-2">
             <QuickNavigation />
-            <span className="hidden items-center gap-2 rounded-full bg-signal-soft px-3 py-1 font-mono text-xs text-signal min-[420px]:inline-flex">
-              <span className="size-1.5 rounded-full bg-signal" aria-hidden="true" /> Demo data
+            <span className="hidden items-center gap-2 rounded-full bg-positive-soft px-3 py-1 font-mono text-xs text-positive min-[420px]:inline-flex">
+              <span className="size-1.5 rounded-full bg-positive" aria-hidden="true" /> Live API
             </span>
             <ThemeToggle />
             <Button variant="ghost" className="size-11 text-muted-foreground" aria-label="Sign out" title="Sign out" onClick={onSignOut}>
