@@ -5,6 +5,8 @@ import {
   GoogleAuthProvider,
   GithubAuthProvider,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
 } from 'firebase/auth';
 
 const env = (import.meta as any).env || {};
@@ -16,24 +18,46 @@ export function isFirebaseConfigured(): boolean {
   return Boolean(apiKey);
 }
 
-export async function signInWithFirebaseProvider(
-  providerName: 'google' | 'github'
-): Promise<string> {
-  if (!apiKey) {
-    throw new Error('FIREBASE_NOT_CONFIGURED');
-  }
-
+function getFirebaseAuth() {
   const app =
     getApps().length > 0
       ? getApps()[0]!
       : initializeApp({ apiKey, authDomain, projectId });
+  return getAuth(app);
+}
 
-  const auth = getAuth(app);
+export async function signInWithFirebaseProvider(
+  providerName: 'google' | 'github'
+): Promise<string | null> {
+  if (!apiKey) {
+    throw new Error('FIREBASE_NOT_CONFIGURED');
+  }
+
+  const auth = getFirebaseAuth();
   const provider =
     providerName === 'google'
       ? new GoogleAuthProvider()
       : new GithubAuthProvider();
 
-  const cred = await signInWithPopup(auth, provider);
-  return cred.user.getIdToken();
+  try {
+    const cred = await signInWithPopup(auth, provider);
+    return await cred.user.getIdToken();
+  } catch (err: any) {
+    if (
+      err?.code === 'auth/popup-blocked' ||
+      err?.code === 'auth/operation-not-supported-in-this-environment'
+    ) {
+      await signInWithRedirect(auth, provider);
+      return null;
+    }
+    throw err;
+  }
+}
+
+export async function completeFirebaseRedirect(): Promise<string | null> {
+  if (!apiKey) return null;
+  const auth = getFirebaseAuth();
+  const result = await getRedirectResult(auth);
+  if (!result?.user) return null;
+  return result.user.getIdToken();
 }

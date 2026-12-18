@@ -6,7 +6,11 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { API_BASE, apiRequest, setAccessToken } from '../lib/api';
-import { isFirebaseConfigured, signInWithFirebaseProvider } from '../lib/firebase';
+import {
+  isFirebaseConfigured,
+  signInWithFirebaseProvider,
+  completeFirebaseRedirect,
+} from '../lib/firebase';
 
 function VaultArtwork() {
   return (
@@ -91,6 +95,16 @@ export function SignInPage({ onSignIn }: { onSignIn: () => void }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
+  async function exchangeFirebaseToken(idToken: string) {
+    const res = await apiRequest<{ accessToken: string }>('/v1/platform/auth/firebase', {
+      method: 'POST',
+      body: JSON.stringify({ idToken }),
+      skipAuth: true,
+    });
+    setAccessToken(res.accessToken);
+    onSignIn();
+  }
+
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
     const params = new URLSearchParams(window.location.search);
@@ -104,6 +118,14 @@ export function SignInPage({ onSignIn }: { onSignIn: () => void }) {
       );
       window.history.replaceState({}, '', window.location.pathname);
     }
+
+    if (isFirebaseConfigured()) {
+      setLoading(true);
+      completeFirebaseRedirect()
+        .then((idToken) => (idToken ? exchangeFirebaseToken(idToken) : undefined))
+        .catch((err: any) => setError(err?.message || 'Firebase sign-in failed'))
+        .finally(() => setLoading(false));
+    }
   }, []);
 
   async function handleOAuthClick(provider: 'google' | 'github') {
@@ -115,16 +137,11 @@ export function SignInPage({ onSignIn }: { onSignIn: () => void }) {
     setLoading(true);
     try {
       const idToken = await signInWithFirebaseProvider(provider);
-      const res = await apiRequest<{ accessToken: string }>('/v1/platform/auth/firebase', {
-        method: 'POST',
-        body: JSON.stringify({ idToken }),
-        skipAuth: true,
-      });
-      setAccessToken(res.accessToken);
-      onSignIn();
+      if (idToken) {
+        await exchangeFirebaseToken(idToken);
+      }
     } catch (err: any) {
       setError(err?.message || `Failed to sign in with ${provider}`);
-    } finally {
       setLoading(false);
     }
   }
