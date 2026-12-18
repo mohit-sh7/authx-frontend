@@ -13,7 +13,7 @@ export type OrgRecord = Omit<Organization, 'memberCount'> & {
 const OrganizationContext = createContext<{
   organizations: OrgRecord[];
   loading: boolean;
-  create: (name: string, slug: string) => void;
+  create: (name: string, slug: string) => Promise<void>;
   update: (id: string, change: (current: OrgRecord) => OrgRecord) => void;
 } | null>(null);
 
@@ -46,9 +46,16 @@ export function OrganizationProvider({ children }: { children: ReactNode }) {
     return () => { active = false; };
   }, []);
 
-  function create(name: string, slug: string) {
-    const id = crypto.randomUUID();
-    setOrganizations((items) => [...items, { id, name, slug, role: 'owner', members: [], apiKeys: [] }]);
+  async function create(name: string, slug: string) {
+    const res = await apiRequest<{ organization: { id: string; projectId: string; name: string } }>('/v1/orgs', {
+      method: 'POST',
+      body: JSON.stringify({ name }),
+    });
+    const o = res.organization;
+    setOrganizations((items) => [
+      { id: o.id, projectId: o.projectId, name: o.name, slug, role: 'owner', members: [], apiKeys: [] },
+      ...items,
+    ]);
   }
 
   function update(id: string, change: (current: OrgRecord) => OrgRecord) {

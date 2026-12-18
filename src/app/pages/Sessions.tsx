@@ -60,9 +60,14 @@ export function SessionsPage() {
     return () => { cancelled = true; };
   }, []);
 
-  const handleRevokeSession = (sessionId: string) => {
-    setSessions(sessions.filter(s => s.id !== sessionId));
-    toast.success('Session revoked successfully');
+  const handleRevokeSession = async (sessionId: string) => {
+    try {
+      await apiRequest(`/v1/sessions/${sessionId}`, { method: 'DELETE' });
+      setSessions(sessions.filter(s => s.id !== sessionId));
+      toast.success('Session revoked successfully');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to revoke session');
+    }
   };
 
   return (

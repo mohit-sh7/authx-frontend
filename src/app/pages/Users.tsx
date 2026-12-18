@@ -67,14 +67,30 @@ export function UsersPage() {
     (user.email || '').toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const handleDisableUser = (userId: string) => {
-    setUsers(users.map(u => u.id === userId ? { ...u, deletedAt: new Date().toISOString() } : u));
-    toast.success('User disabled successfully');
+  const handleDisableUser = async (userId: string) => {
+    try {
+      await apiRequest(`/v1/users/${userId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ disabled: true }),
+      });
+      setUsers(users.map(u => u.id === userId ? { ...u, deletedAt: new Date().toISOString() } : u));
+      toast.success('User disabled successfully');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to disable user');
+    }
   };
 
-  const handleEnableUser = (userId: string) => {
-    setUsers(users.map(u => u.id === userId ? { ...u, deletedAt: null } : u));
-    toast.success('User enabled successfully');
+  const handleEnableUser = async (userId: string) => {
+    try {
+      await apiRequest(`/v1/users/${userId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ disabled: false }),
+      });
+      setUsers(users.map(u => u.id === userId ? { ...u, deletedAt: null } : u));
+      toast.success('User enabled successfully');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to enable user');
+    }
   };
 
   return (

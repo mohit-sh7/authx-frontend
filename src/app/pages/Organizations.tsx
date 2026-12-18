@@ -17,14 +17,18 @@ export function OrganizationsPage() {
   const [query, setQuery] = useState('');
   const results = organizations.filter(({ name, slug }) => `${name} ${slug}`.toLowerCase().includes(query.trim().toLowerCase()));
 
-  const handleCreateOrg = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleCreateOrg = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const { name, slug, error } = readOrganizationFields(e.currentTarget, organizations);
     if (error) { setError(error); return; }
-    create(name, slug);
-    setQuery('');
-    setIsCreateOpen(false);
-    toast.success('Organization created successfully');
+    try {
+      await create(name, slug);
+      setQuery('');
+      setIsCreateOpen(false);
+      toast.success('Organization created successfully');
+    } catch (err: any) {
+      setError(err?.message || 'Create a project first before creating an organization.');
+    }
   };
 
   return (
@@ -46,7 +50,7 @@ export function OrganizationsPage() {
             <DialogContent className="[&>button:last-child]:grid [&>button:last-child]:size-11 [&>button:last-child]:place-items-center">
               <DialogHeader>
                 <DialogTitle className="pr-10">New organization</DialogTitle>
-                <DialogDescription>Changes stay in this demo session and reset when you refresh.</DialogDescription>
+                <DialogDescription>Create a new organization in your AuthX workspace.</DialogDescription>
               </DialogHeader>
               <form onSubmit={handleCreateOrg} className="space-y-4 mt-4">
                 <div>

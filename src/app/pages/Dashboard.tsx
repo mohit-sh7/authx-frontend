@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useReducedMotion } from 'motion/react';
 import { Activity, ArrowRight, ArrowUpRight, Braces, Fingerprint, KeyRound, LogIn, ShieldCheck, UserPlus, Users } from 'lucide-react';
-import { mockSessionChartData } from '../lib/mock-data';
 import { apiRequest } from '../lib/api';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { Link } from '../lib/router';
@@ -14,6 +13,7 @@ type DashboardStats = {
   activeSessions: number;
   mfaAdoption: number;
   recentEvents: Array<{ id: string; event: string; userId: string | null; createdAt: string }>;
+  sessionActivity: Array<{ date: string; count: number }>;
 };
 
 const eventDetails: Record<string, { label: string; icon: typeof LogIn; tone: string }> = {
@@ -26,12 +26,15 @@ const eventDetails: Record<string, { label: string; icon: typeof LogIn; tone: st
 const shortDate = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const formatChartDate = (value: string) => shortDate.format(new Date(value));
 
-function SessionTrend() {
+function SessionTrend({ activity }: { activity: DashboardStats['sessionActivity'] }) {
   const [range, setRange] = useState<'all' | 'recent'>('all');
   const reduceMotion = useReducedMotion();
-  const data = range === 'recent' ? mockSessionChartData.slice(-3) : mockSessionChartData;
-  const dates = `${formatChartDate(data[0].date)} – ${formatChartDate(data[data.length - 1].date)}`;
-  const chartCeiling = Math.ceil(Math.max(...mockSessionChartData.map(({ count }) => count)) / 20) * 20;
+  const data = range === 'recent' ? activity.slice(-3) : activity;
+  const dates = data.length > 0
+    ? `${formatChartDate(data[0].date)} – ${formatChartDate(data[data.length - 1].date)}`
+    : 'No sessions yet';
+  const maxCount = data.length > 0 ? Math.max(...data.map(({ count }) => count), 1) : 20;
+  const chartCeiling = Math.max(20, Math.ceil(maxCount / 20) * 20);
   return (
     <section className="min-w-0 rounded-lg border bg-card p-4 sm:p-5" aria-labelledby="sessions-title">
       <div className="mb-5 flex flex-wrap items-start justify-between gap-2">
@@ -56,6 +59,11 @@ function SessionTrend() {
         {data.map(({ date, count }) => <li key={date}>{formatChartDate(date)}: {count} active sessions</li>)}
       </ul>
       <div className="h-60 w-full min-w-0 font-mono">
+        {data.length === 0 ? (
+          <div className="flex h-full items-center justify-center rounded-md border border-dashed text-sm text-muted-foreground">
+            No session activity recorded yet.
+          </div>
+        ) : (
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={data} margin={{ top: 12, right: 22, bottom: 3, left: 12 }}>
             <defs>
@@ -76,6 +84,7 @@ function SessionTrend() {
               isAnimationActive={reduceMotion === false} animationDuration={390} animationEasing="ease-out" />
           </AreaChart>
         </ResponsiveContainer>
+        )}
       </div>
     </section>
   );
@@ -128,6 +137,7 @@ export function DashboardPage() {
     activeSessions: 0,
     mfaAdoption: 0,
     recentEvents: [],
+    sessionActivity: [],
   });
 
   useEffect(() => {
@@ -185,7 +195,7 @@ export function DashboardPage() {
             </dl>
           </section>
           <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
-            <SessionTrend />
+            <SessionTrend activity={stats.sessionActivity || []} />
             <RecentEvents events={stats.recentEvents} />
           </div>
         </>
