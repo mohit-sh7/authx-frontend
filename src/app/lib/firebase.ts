@@ -12,7 +12,11 @@ import {
 const env = (import.meta as any).env || {};
 const apiKey = env.VITE_FIREBASE_API_KEY || '';
 const projectId = env.VITE_FIREBASE_PROJECT_ID || 'authx-40b8d';
-const authDomain = env.VITE_FIREBASE_AUTH_DOMAIN || `${projectId}.firebaseapp.com`;
+const authDomain =
+  env.VITE_FIREBASE_AUTH_DOMAIN ||
+  (typeof window !== 'undefined'
+    ? window.location.host
+    : `${projectId}.firebaseapp.com`);
 
 export function isFirebaseConfigured(): boolean {
   return Boolean(apiKey);
