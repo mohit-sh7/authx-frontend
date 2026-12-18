@@ -6,6 +6,7 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { API_BASE, apiRequest, setAccessToken } from '../lib/api';
+import { isFirebaseConfigured, signInWithFirebaseProvider } from '../lib/firebase';
 
 function VaultArtwork() {
   return (
@@ -104,6 +105,29 @@ export function SignInPage({ onSignIn }: { onSignIn: () => void }) {
       window.history.replaceState({}, '', window.location.pathname);
     }
   }, []);
+
+  async function handleOAuthClick(provider: 'google' | 'github') {
+    if (!isFirebaseConfigured()) {
+      window.location.href = `${API_BASE}/v1/platform/auth/${provider}`;
+      return;
+    }
+    setError('');
+    setLoading(true);
+    try {
+      const idToken = await signInWithFirebaseProvider(provider);
+      const res = await apiRequest<{ accessToken: string }>('/v1/platform/auth/firebase', {
+        method: 'POST',
+        body: JSON.stringify({ idToken }),
+        skipAuth: true,
+      });
+      setAccessToken(res.accessToken);
+      onSignIn();
+    } catch (err: any) {
+      setError(err?.message || `Failed to sign in with ${provider}`);
+    } finally {
+      setLoading(false);
+    }
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -206,7 +230,8 @@ export function SignInPage({ onSignIn }: { onSignIn: () => void }) {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => { window.location.href = `${API_BASE}/v1/platform/auth/google`; }}
+                disabled={loading}
+                onClick={() => void handleOAuthClick('google')}
                 className="h-11 rounded-xl font-medium"
               >
                 <Chrome className="mr-2 size-4 text-blue-500" aria-hidden="true" /> Google
@@ -214,7 +239,8 @@ export function SignInPage({ onSignIn }: { onSignIn: () => void }) {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => { window.location.href = `${API_BASE}/v1/platform/auth/github`; }}
+                disabled={loading}
+                onClick={() => void handleOAuthClick('github')}
                 className="h-11 rounded-xl font-medium"
               >
                 <Github className="mr-2 size-4" aria-hidden="true" /> GitHub
