@@ -90,7 +90,20 @@ export function SignInPage({ onSignIn }: { onSignIn: () => void }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+    const params = new URLSearchParams(window.location.search);
+    const oauthErr = params.get('oauthError');
+    const prov = params.get('provider') || 'OAuth';
+    if (oauthErr) {
+      setError(
+        oauthErr === 'OAUTH_NOT_CONFIGURED'
+          ? `${prov.charAt(0).toUpperCase() + prov.slice(1)} OAuth is not configured on the backend yet (missing client ID / secret).`
+          : `OAuth sign-in failed (${oauthErr}).`
+      );
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
