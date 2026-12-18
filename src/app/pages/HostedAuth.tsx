@@ -36,8 +36,155 @@ export function HostedAuthPage({ projectId }: { projectId: string }) {
   const [mfaHint, setMfaHint] = useState('');
   const [signedInInfo, setSignedInInfo] = useState<{
     userId: string;
+    accessToken?: string;
     organizations: Array<{ id: string; name: string; role: string }>;
   } | null>(null);
+
+  function b64uToBuf(str: string): ArrayBuffer {
+    const pad = str.length % 4 ? '='.repeat(4 - (str.length % 4)) : '';
+    const bin = atob(str.replace(/-/g, '+').replace(/_/g, '/') + pad);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes.buffer;
+  }
+
+  function bufToB64u(buf: ArrayBuffer | null | undefined): string {
+    if (!buf) return '';
+    const bytes = new Uint8Array(buf);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  async function handlePasskeySignIn() {
+    if (!projectKey.trim()) {
+      setError('Project Public Key (`x-project-key`) is required for Passkey sign-in.');
+      return;
+    }
+    if (!window.PublicKeyCredential || !navigator.credentials) {
+      setError('Passkeys (WebAuthn) are not supported in this browser.');
+      return;
+    }
+    setError('');
+    setStatusMsg('');
+    try {
+      const optRes = await fetch(`${API_BASE}/v1/webauthn/login/options`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-project-key': projectKey.trim(),
+        },
+        body: JSON.stringify({ email: email.trim() || undefined, inviteToken: inviteToken || undefined }),
+      });
+      const opts = await optRes.json();
+      if (!optRes.ok) throw new Error(opts?.error || 'Failed to get passkey options');
+      const cred = (await navigator.credentials.get({
+        publicKey: {
+          challenge: b64uToBuf(opts.challenge),
+          rpId: opts.rpId,
+          timeout: opts.timeout || 60000,
+          userVerification: opts.userVerification || 'preferred',
+          allowCredentials: (opts.allowCredentials || []).map((c: any) => ({
+            type: 'public-key',
+            id: b64uToBuf(c.id),
+          })),
+        },
+      })) as PublicKeyCredential | null;
+      if (!cred) throw new Error('Passkey prompt was cancelled');
+      const resp = cred.response as AuthenticatorAssertionResponse;
+      const verRes = await fetch(`${API_BASE}/v1/webauthn/login/verify`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-project-key': projectKey.trim(),
+        },
+        body: JSON.stringify({
+          id: cred.id,
+          inviteToken: inviteToken || undefined,
+          response: {
+            clientDataJSON: bufToB64u(resp.clientDataJSON),
+            authenticatorData: bufToB64u(resp.authenticatorData),
+            signature: bufToB64u(resp.signature),
+          },
+        }),
+      });
+      const data = await verRes.json();
+      if (!verRes.ok) throw new Error(data?.error || 'Passkey verification failed');
+      setStatusMsg('Signed in with Passkey!');
+      setSignedInInfo({
+        userId: data.userId,
+        accessToken: data.accessToken,
+        organizations: data.organizations || [],
+      });
+      if (redirectUri && data?.accessToken) {
+        const target = new URL(redirectUri);
+        target.searchParams.set('accessToken', data.accessToken);
+        window.location.href = target.toString();
+      }
+    } catch (err: any) {
+      setError(err?.message || 'Passkey sign-in failed');
+    }
+  }
+
+  async function handleRegisterPasskey() {
+    if (!signedInInfo?.accessToken || !projectKey.trim()) return;
+    setError('');
+    try {
+      const optRes = await fetch(`${API_BASE}/v1/webauthn/register/options`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-project-key': projectKey.trim(),
+          Authorization: `Bearer ${signedInInfo.accessToken}`,
+        },
+        body: JSON.stringify({}),
+      });
+      const opts = await optRes.json();
+      if (!optRes.ok) throw new Error(opts?.error || 'Failed to start passkey registration');
+      const cred = (await navigator.credentials.create({
+        publicKey: {
+          challenge: b64uToBuf(opts.challenge),
+          rp: opts.rp,
+          user: {
+            ...opts.user,
+            id: b64uToBuf(opts.user.id),
+          },
+          pubKeyCredParams: opts.pubKeyCredParams,
+          authenticatorSelection: opts.authenticatorSelection,
+          timeout: opts.timeout || 60000,
+        },
+      })) as PublicKeyCredential | null;
+      if (!cred) throw new Error('Passkey creation cancelled');
+      const resp = cred.response as AuthenticatorAttestationResponse & {
+        getPublicKey?: () => ArrayBuffer | null;
+        getPublicKeyAlgorithm?: () => number;
+      };
+      const spki = typeof resp.getPublicKey === 'function' ? resp.getPublicKey() : null;
+      const alg = typeof resp.getPublicKeyAlgorithm === 'function' ? resp.getPublicKeyAlgorithm() : -7;
+      const verRes = await fetch(`${API_BASE}/v1/webauthn/register/verify`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-project-key': projectKey.trim(),
+          Authorization: `Bearer ${signedInInfo.accessToken}`,
+        },
+        body: JSON.stringify({
+          id: cred.id,
+          response: {
+            clientDataJSON: bufToB64u(resp.clientDataJSON),
+            publicKeySpki: bufToB64u(spki),
+            alg,
+          },
+        }),
+      });
+      const data = await verRes.json();
+      if (!verRes.ok) throw new Error(data?.error || 'Failed to save passkey');
+      setStatusMsg('Passkey registered on this device! You can now sign in with it.');
+    } catch (err: any) {
+      setError(err?.message || 'Passkey registration failed');
+    }
+  }
 
   async function loadConfig(key: string) {
     if (!key.trim()) return;
@@ -92,7 +239,7 @@ export function HostedAuthPage({ projectId }: { projectId: string }) {
         const d = await r.json();
         if (!r.ok) throw new Error(d?.error || 'Invalid magic link');
         setStatusMsg('Signed in via magic link!');
-        if (d.userId) setSignedInInfo({ userId: d.userId, organizations: d.organizations || [] });
+        if (d.userId) setSignedInInfo({ userId: d.userId, accessToken: d.accessToken, organizations: d.organizations || [] });
       })
       .catch((err: any) => setError(err?.message || 'Magic link verification failed'));
   }, [magicToken, projectKey]);
@@ -117,7 +264,7 @@ export function HostedAuthPage({ projectId }: { projectId: string }) {
       setMfaCode('');
       setStatusMsg('MFA verified! Signed in successfully.');
       if (data.userId) {
-        setSignedInInfo({ userId: data.userId, organizations: data.organizations || [] });
+        setSignedInInfo({ userId: data.userId, accessToken: data.accessToken, organizations: data.organizations || [] });
       }
       if (redirectUri && data?.accessToken) {
         const target = new URL(redirectUri);
@@ -214,13 +361,13 @@ export function HostedAuthPage({ projectId }: { projectId: string }) {
             : 'Account created! You can now sign in.'
         );
         if (data.userId) {
-          setSignedInInfo({ userId: data.userId, organizations: data.organizations || [] });
+          setSignedInInfo({ userId: data.userId, accessToken: data.accessToken, organizations: data.organizations || [] });
         }
         setMode('login');
       } else {
         setStatusMsg('Signed in successfully!');
         if (data.userId) {
-          setSignedInInfo({ userId: data.userId, organizations: data.organizations || [] });
+          setSignedInInfo({ userId: data.userId, accessToken: data.accessToken, organizations: data.organizations || [] });
         }
         if (redirectUri && data?.accessToken) {
           const target = new URL(redirectUri);
@@ -320,7 +467,7 @@ export function HostedAuthPage({ projectId }: { projectId: string }) {
         )}
 
         {signedInInfo && (
-          <div className="mb-4 p-3 rounded-xl border border-neutral-500/30 bg-neutral-500/10 text-xs space-y-1">
+          <div className="mb-4 p-3 rounded-xl border border-neutral-500/30 bg-neutral-500/10 text-xs space-y-2">
             <p>
               <span className="opacity-70">User ID:</span>{' '}
               <code className="font-mono">{signedInInfo.userId}</code>
@@ -331,6 +478,18 @@ export function HostedAuthPage({ projectId }: { projectId: string }) {
                 ? signedInInfo.organizations.map((o) => `${o.name} (${o.role})`).join(', ')
                 : 'None'}
             </p>
+            {config?.providers.passkeys && signedInInfo.accessToken && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="w-full mt-1"
+                onClick={() => void handleRegisterPasskey()}
+              >
+                <Fingerprint className="w-3.5 h-3.5 mr-1.5" />
+                Register Passkey on this device
+              </Button>
+            )}
           </div>
         )}
 
@@ -468,10 +627,15 @@ export function HostedAuthPage({ projectId }: { projectId: string }) {
                 </button>
               )}
               {config.providers.passkeys && (
-                <span className="inline-flex items-center">
-                  <Fingerprint className="w-3 h-3 mr-1" />
-                  Passkeys Enabled
-                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full h-11 mt-1"
+                  onClick={() => void handlePasskeySignIn()}
+                >
+                  <Fingerprint className="w-4 h-4 mr-2" />
+                  Sign in with Passkey
+                </Button>
               )}
             </div>
           </div>
