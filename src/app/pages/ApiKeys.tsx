@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { Plus, Copy, Trash2, Check } from 'lucide-react';
-import { mockApiKeys } from '../lib/mock-data';
+import { apiRequest, ProjectSummary } from '../lib/api';
+import { EmptyWorkspaceState } from '../components/EmptyWorkspaceState';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
@@ -30,12 +31,41 @@ const availableScopes = [
   { id: 'audit:read', label: 'Read Audit Logs' },
 ];
 
+interface ApiKeyRecord {
+  id: string;
+  name: string;
+  prefix: string;
+  scopes: string[];
+  createdAt: string;
+  lastUsedAt: string | null;
+}
+
 export function ApiKeysPage() {
-  const [apiKeys, setApiKeys] = useState(mockApiKeys);
+  const [apiKeys, setApiKeys] = useState<ApiKeyRecord[]>([]);
+  const [hasProjects, setHasProjects] = useState<boolean | null>(null);
+  const [loading, setLoading] = useState(true);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [selectedScopes, setSelectedScopes] = useState<string[]>([]);
   const [newKeyValue, setNewKeyValue] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      try {
+        const projRes = await apiRequest<{ projects: ProjectSummary[] }>('/v1/projects');
+        if (!cancelled) {
+          setHasProjects((projRes.projects || []).length > 0);
+        }
+      } catch {
+        if (!cancelled) setHasProjects(false);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    load();
+    return () => { cancelled = true; };
+  }, []);
 
   const handleCopyKey = (key: string) => {
     navigator.clipboard.writeText(key);
@@ -197,6 +227,9 @@ export function ApiKeysPage() {
           </Dialog>
         </div>
 
+        {!loading && hasProjects === false ? (
+          <EmptyWorkspaceState kind="project" />
+        ) : (
         <div className="space-y-4">
           {apiKeys.map((key, index) => (
             <motion.div
@@ -263,7 +296,20 @@ export function ApiKeysPage() {
               </Card>
             </motion.div>
           ))}
+
+          {!loading && apiKeys.length === 0 && (
+            <Card className="p-12">
+              <div className="text-center">
+                <p className="text-neutral-500 mb-4">No API keys created yet</p>
+                <Button onClick={() => setIsCreateOpen(true)} variant="outline">
+                  <Plus className="w-4 h-4 mr-2" />
+                  Create Your First API Key
+                </Button>
+              </div>
+            </Card>
+          )}
         </div>
+        )}
       </motion.div>
     </div>
   );

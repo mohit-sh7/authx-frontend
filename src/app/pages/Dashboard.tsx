@@ -6,6 +6,7 @@ import { apiRequest } from '../lib/api';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { Link } from '../lib/router';
 import { Button } from '../components/ui/button';
+import { EmptyWorkspaceState } from '../components/EmptyWorkspaceState';
 
 type DashboardStats = {
   projects: number;
@@ -120,6 +121,7 @@ function RecentEvents({ events }: { events: DashboardStats['recentEvents'] }) {
 }
 
 export function DashboardPage() {
+  const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState<DashboardStats>({
     projects: 0,
     users: 0,
@@ -132,7 +134,8 @@ export function DashboardPage() {
     let active = true;
     apiRequest<DashboardStats>('/v1/dashboard/stats')
       .then((res) => { if (active) setStats(res); })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, []);
 
@@ -155,31 +158,38 @@ export function DashboardPage() {
           <Link to="/projects">View projects <ArrowUpRight aria-hidden="true" /></Link>
         </Button>
       </header>
-      <section aria-label="Workspace metrics">
-        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border lg:grid-cols-4">
-          {metrics.map(({ label, value, change, icon: Icon, tone }, index) => (
-            <div key={label} style={{ animationDelay: `${index * 42}ms` }}
-              className="min-w-0 bg-card p-3 motion-safe:animate-console-fade sm:p-4">
-              <dt className="text-sm font-semibold text-muted-foreground">
-                <span className={`mb-2.5 grid size-9 place-items-center rounded-xl ${tone}`}>
-                  <Icon size={18} aria-hidden="true" />
-                </span>
-                {label}
-              </dt>
-              <dd className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1.5">
-                <span className="font-display text-2xl font-extrabold tracking-tight tabular-nums sm:text-3xl">{value}</span>
-                <span className="inline-flex items-center gap-0.5 rounded-full bg-positive-soft px-1.5 py-0.5 font-mono text-xs font-medium text-positive">
-                  <ArrowUpRight size={12} aria-hidden="true" /> {change}
-                </span>
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
-        <SessionTrend />
-        <RecentEvents events={stats.recentEvents} />
-      </div>
+
+      {!loading && stats.projects === 0 ? (
+        <EmptyWorkspaceState kind="project" />
+      ) : (
+        <>
+          <section aria-label="Workspace metrics">
+            <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border lg:grid-cols-4">
+              {metrics.map(({ label, value, change, icon: Icon, tone }, index) => (
+                <div key={label} style={{ animationDelay: `${index * 42}ms` }}
+                  className="min-w-0 bg-card p-3 motion-safe:animate-console-fade sm:p-4">
+                  <dt className="text-sm font-semibold text-muted-foreground">
+                    <span className={`mb-2.5 grid size-9 place-items-center rounded-xl ${tone}`}>
+                      <Icon size={18} aria-hidden="true" />
+                    </span>
+                    {label}
+                  </dt>
+                  <dd className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1.5">
+                    <span className="font-display text-2xl font-extrabold tracking-tight tabular-nums sm:text-3xl">{value}</span>
+                    <span className="inline-flex items-center gap-0.5 rounded-full bg-positive-soft px-1.5 py-0.5 font-mono text-xs font-medium text-positive">
+                      <ArrowUpRight size={12} aria-hidden="true" /> {change}
+                    </span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+          <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+            <SessionTrend />
+            <RecentEvents events={stats.recentEvents} />
+          </div>
+        </>
+      )}
     </div>
   );
 }

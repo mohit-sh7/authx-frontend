@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { Plus, Trash2, Play, CheckCircle, XCircle } from 'lucide-react';
-import { mockWebhooks } from '../lib/mock-data';
+import { apiRequest, ProjectSummary } from '../lib/api';
+import { EmptyWorkspaceState } from '../components/EmptyWorkspaceState';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
@@ -34,11 +35,39 @@ const availableEvents = [
   'mfa.disabled',
 ];
 
+interface WebhookRecord {
+  id: string;
+  url: string;
+  events: string[];
+  enabled: boolean;
+  createdAt: string;
+}
+
 export function WebhooksPage() {
-  const [webhooks, setWebhooks] = useState(mockWebhooks);
+  const [webhooks, setWebhooks] = useState<WebhookRecord[]>([]);
+  const [hasProjects, setHasProjects] = useState<boolean | null>(null);
+  const [loading, setLoading] = useState(true);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [selectedEvents, setSelectedEvents] = useState<string[]>([]);
   const [testingWebhook, setTestingWebhook] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      try {
+        const projRes = await apiRequest<{ projects: ProjectSummary[] }>('/v1/projects');
+        if (!cancelled) {
+          setHasProjects((projRes.projects || []).length > 0);
+        }
+      } catch {
+        if (!cancelled) setHasProjects(false);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    load();
+    return () => { cancelled = true; };
+  }, []);
 
   const handleCreateWebhook = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -171,6 +200,9 @@ export function WebhooksPage() {
           </Dialog>
         </div>
 
+        {!loading && hasProjects === false ? (
+          <EmptyWorkspaceState kind="project" />
+        ) : (
         <div className="space-y-4">
           {webhooks.map((webhook, index) => (
             <motion.div
@@ -259,7 +291,7 @@ export function WebhooksPage() {
             </motion.div>
           ))}
 
-          {webhooks.length === 0 && (
+          {!loading && webhooks.length === 0 && (
             <Card className="p-12">
               <div className="text-center">
                 <p className="text-neutral-500 mb-4">No webhooks configured yet</p>
@@ -274,6 +306,7 @@ export function WebhooksPage() {
             </Card>
           )}
         </div>
+        )}
       </motion.div>
     </div>
   );

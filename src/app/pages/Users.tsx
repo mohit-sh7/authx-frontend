@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { Search, MoreVertical, Shield, ShieldOff } from 'lucide-react';
-import { mockUsers } from '../lib/mock-data';
+import { apiRequest, ProjectSummary } from '../lib/api';
+import { EmptyWorkspaceState } from '../components/EmptyWorkspaceState';
 import { Card } from '../components/ui/card';
 import { Input } from '../components/ui/input';
 import { Badge } from '../components/ui/badge';
@@ -23,21 +24,56 @@ import {
 import { Link } from '../lib/router';
 import { toast } from 'sonner';
 
+interface DashboardUser {
+  id: string;
+  projectId: string;
+  email: string | null;
+  createdAt: string;
+  deletedAt: string | null;
+}
+
 export function UsersPage() {
-  const [users, setUsers] = useState(mockUsers);
+  const [users, setUsers] = useState<DashboardUser[]>([]);
+  const [hasProjects, setHasProjects] = useState<boolean | null>(null);
+  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
 
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      try {
+        const [projRes, usersRes] = await Promise.all([
+          apiRequest<{ projects: ProjectSummary[] }>('/v1/projects'),
+          apiRequest<{ users: DashboardUser[] }>('/v1/users'),
+        ]);
+        if (!cancelled) {
+          setHasProjects((projRes.projects || []).length > 0);
+          setUsers(usersRes.users || []);
+        }
+      } catch {
+        if (!cancelled) {
+          setHasProjects(false);
+          setUsers([]);
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    load();
+    return () => { cancelled = true; };
+  }, []);
+
   const filteredUsers = users.filter((user) =>
-    user.email.toLowerCase().includes(searchQuery.toLowerCase())
+    (user.email || '').toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   const handleDisableUser = (userId: string) => {
-    setUsers(users.map(u => u.id === userId ? { ...u, status: 'disabled' as const } : u));
+    setUsers(users.map(u => u.id === userId ? { ...u, deletedAt: new Date().toISOString() } : u));
     toast.success('User disabled successfully');
   };
 
   const handleEnableUser = (userId: string) => {
-    setUsers(users.map(u => u.id === userId ? { ...u, status: 'active' as const } : u));
+    setUsers(users.map(u => u.id === userId ? { ...u, deletedAt: null } : u));
     toast.success('User enabled successfully');
   };
 
@@ -53,6 +89,9 @@ export function UsersPage() {
           <p className="text-neutral-500">Manage user accounts and permissions</p>
         </div>
 
+        {!loading && hasProjects === false ? (
+          <EmptyWorkspaceState kind="project" />
+        ) : (
         <Card className="p-6">
           <div className="mb-6">
             <div className="relative">
@@ -79,7 +118,9 @@ export function UsersPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredUsers.map((user, index) => (
+                {filteredUsers.map((user, index) => {
+                  const status = user.deletedAt ? 'disabled' : 'active';
+                  return (
                   <motion.tr
                     key={user.id}
                     initial={{ opacity: 0, y: 10 }}
@@ -92,39 +133,32 @@ export function UsersPage() {
                         to={`/users/${user.id}`}
                         className="font-medium hover:text-indigo-600 transition-colors"
                       >
-                        {user.email}
+                        {user.email || 'Pending user'}
                       </Link>
                     </TableCell>
                     <TableCell>
                       <Badge
-                        variant={user.status === 'active' ? 'default' : 'secondary'}
+                        variant={status === 'active' ? 'default' : 'secondary'}
                         className={
-                          user.status === 'active'
+                          status === 'active'
                             ? 'bg-green-100 text-green-700 hover:bg-green-100'
                             : 'bg-red-100 text-red-700 hover:bg-red-100'
                         }
                       >
-                        {user.status}
+                        {status}
                       </Badge>
                     </TableCell>
                     <TableCell>
-                      {user.mfaEnabled ? (
-                        <div className="flex items-center gap-2 text-green-600">
-                          <Shield className="w-4 h-4" />
-                          <span className="text-sm">Enabled</span>
-                        </div>
-                      ) : (
-                        <div className="flex items-center gap-2 text-neutral-400">
-                          <ShieldOff className="w-4 h-4" />
-                          <span className="text-sm">Disabled</span>
-                        </div>
-                      )}
+                      <div className="flex items-center gap-2 text-neutral-400">
+                        <ShieldOff className="w-4 h-4" />
+                        <span className="text-sm">Disabled</span>
+                      </div>
                     </TableCell>
                     <TableCell className="text-sm text-neutral-600">
-                      {new Date(user.lastLoginAt).toLocaleString()}
+                      {user.createdAt ? new Date(user.createdAt).toLocaleString() : 'Never'}
                     </TableCell>
                     <TableCell className="text-sm text-neutral-600">
-                      {new Date(user.createdAt).toLocaleDateString()}
+                      {user.createdAt ? new Date(user.createdAt).toLocaleDateString() : '—'}
                     </TableCell>
                     <TableCell>
                       <DropdownMenu>
@@ -137,7 +171,7 @@ export function UsersPage() {
                           <DropdownMenuItem asChild>
                             <Link to={`/users/${user.id}`}>View Details</Link>
                           </DropdownMenuItem>
-                          {user.status === 'active' ? (
+                          {status === 'active' ? (
                             <DropdownMenuItem onClick={() => handleDisableUser(user.id)}>
                               Disable User
                             </DropdownMenuItem>
@@ -150,17 +184,19 @@ export function UsersPage() {
                       </DropdownMenu>
                     </TableCell>
                   </motion.tr>
-                ))}
+                  );
+                })}
               </TableBody>
             </Table>
           </div>
 
           {filteredUsers.length === 0 && (
             <div className="text-center py-12 text-neutral-500">
-              No users found matching your search.
+              {users.length === 0 ? 'No users have signed up in your projects yet.' : 'No users found matching your search.'}
             </div>
           )}
         </Card>
+        )}
       </motion.div>
     </div>
   );

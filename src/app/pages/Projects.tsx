@@ -7,6 +7,7 @@ import { Dialog, DialogTrigger } from '../components/ui/dialog';
 import { Link } from '../lib/router';
 import { toast } from 'sonner';
 import { ProjectCreationWizard } from '../components/ProjectCreationWizard';
+import { EmptyWorkspaceState } from '../components/EmptyWorkspaceState';
 import { Input } from '../components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 
@@ -118,6 +119,12 @@ export function ProjectsPage() {
           />
         )}
 
+        {!loading && projects.length === 0 ? (
+          <EmptyWorkspaceState
+            kind="project"
+            onAction={() => setIsWizardOpen(true)}
+          />
+        ) : (
         <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,.52fr)]">
           <section className="min-w-0 rounded-lg border bg-card" aria-label="Applications">
             <div className="space-y-3 border-b p-4">
@@ -195,6 +202,7 @@ export function ProjectsPage() {
             </aside>
           )}
         </div>
+        )}
     </div>
     </Dialog>
   );

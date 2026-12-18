@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { Search, Filter, Download } from 'lucide-react';
-import { mockAuditEvents } from '../lib/mock-data';
+import { apiRequest, ProjectSummary } from '../lib/api';
+import { EmptyWorkspaceState } from '../components/EmptyWorkspaceState';
 import { Card } from '../components/ui/card';
 import { Input } from '../components/ui/input';
 import { Button } from '../components/ui/button';
@@ -32,14 +33,54 @@ const eventTypes = [
   'mfa.disabled',
 ];
 
+interface DashboardAuditEvent {
+  id: string;
+  projectId: string;
+  userId: string | null;
+  event: string;
+  metadata: Record<string, unknown> | null;
+  createdAt: string;
+}
+
 export function AuditLogsPage() {
+  const [events, setEvents] = useState<DashboardAuditEvent[]>([]);
+  const [hasProjects, setHasProjects] = useState<boolean | null>(null);
+  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedEventType, setSelectedEventType] = useState('all');
 
-  const filteredEvents = mockAuditEvents.filter((event) => {
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      try {
+        const [projRes, auditRes] = await Promise.all([
+          apiRequest<{ projects: ProjectSummary[] }>('/v1/projects'),
+          apiRequest<{ events: DashboardAuditEvent[]; total: number }>('/v1/audit'),
+        ]);
+        if (!cancelled) {
+          setHasProjects((projRes.projects || []).length > 0);
+          setEvents(auditRes.events || []);
+        }
+      } catch {
+        if (!cancelled) {
+          setHasProjects(false);
+          setEvents([]);
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    load();
+    return () => { cancelled = true; };
+  }, []);
+
+  const filteredEvents = events.filter((event) => {
+    const actorStr = (event.userId || 'System').toLowerCase();
+    const ipStr = String(event.metadata?.ip || '').toLowerCase();
     const matchesSearch =
-      event.actor.email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      event.actor.ip?.toLowerCase().includes(searchQuery.toLowerCase());
+      actorStr.includes(searchQuery.toLowerCase()) ||
+      ipStr.includes(searchQuery.toLowerCase()) ||
+      event.event.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesEventType =
       selectedEventType === 'all' || event.event === selectedEventType;
     return matchesSearch && matchesEventType;
@@ -70,6 +111,9 @@ export function AuditLogsPage() {
           <p className="text-neutral-500">Track all events and activities in your organization</p>
         </div>
 
+        {!loading && hasProjects === false ? (
+          <EmptyWorkspaceState kind="project" />
+        ) : (
         <Card className="p-6">
           <div className="flex flex-col md:flex-row gap-4 mb-6">
             <div className="flex-1 relative">
@@ -127,10 +171,10 @@ export function AuditLogsPage() {
                       </Badge>
                     </TableCell>
                     <TableCell className="font-medium">
-                      {event.actor.email || 'System'}
+                      {event.userId || 'System'}
                     </TableCell>
                     <TableCell className="font-mono text-sm text-neutral-600">
-                      {event.actor.ip || '—'}
+                      {String(event.metadata?.ip || '—')}
                     </TableCell>
                     <TableCell>
                       {event.metadata && Object.keys(event.metadata).length > 0 ? (
@@ -138,7 +182,7 @@ export function AuditLogsPage() {
                           {Object.entries(event.metadata).map(([key, value]) => (
                             <div key={key}>
                               <span className="font-medium">{key}:</span>{' '}
-                              {typeof value === 'boolean' ? (value ? 'Yes' : 'No') : String(value)}
+                              {typeof value === 'boolean' ? (value ? 'Yes' : 'No') : String(value ?? '—')}
                             </div>
                           ))}
                         </div>
@@ -147,7 +191,7 @@ export function AuditLogsPage() {
                       )}
                     </TableCell>
                     <TableCell className="text-sm text-neutral-600">
-                      {new Date(event.timestamp).toLocaleString()}
+                      {event.createdAt ? new Date(event.createdAt).toLocaleString() : '—'}
                     </TableCell>
                   </motion.tr>
                 ))}
@@ -157,12 +201,12 @@ export function AuditLogsPage() {
 
           {filteredEvents.length === 0 && (
             <div className="text-center py-12 text-neutral-500">
-              No audit events found matching your filters.
+              {events.length === 0 ? 'No audit events recorded yet.' : 'No audit events found matching your filters.'}
             </div>
           )}
 
           <div className="mt-6 flex items-center justify-between text-sm text-neutral-500">
-            <span>Showing {filteredEvents.length} of {mockAuditEvents.length} events</span>
+            <span>Showing {filteredEvents.length} of {events.length} events</span>
             <div className="flex gap-2">
               <Button variant="outline" size="sm" disabled>
                 Previous
@@ -173,6 +217,7 @@ export function AuditLogsPage() {
             </div>
           </div>
         </Card>
+        )}
       </motion.div>
     </div>
   );

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ArrowLeft, Trash2, UserPlus } from 'lucide-react';
-import { demoAdminEmail, readOrganizationFields, useOrganizations, type OrgRole } from '../lib/organization-state';
+import { readOrganizationFields, useOrganizations, type OrgRole } from '../lib/organization-state';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
@@ -86,7 +86,7 @@ export function OrganizationDetailPage({ params }: { params: { id: string } }) {
 
   const handleRemoveMember = (memberId: string) => {
     update(params.id, (current) => ({ ...current, members: current.members.filter((member) => (
-      member.id !== memberId || member.role === 'owner' || member.email === demoAdminEmail
+      member.id !== memberId || member.role === 'owner'
     )) }));
     toast.success('Member removed from organization');
   };
@@ -94,7 +94,7 @@ export function OrganizationDetailPage({ params }: { params: { id: string } }) {
   const handleChangeRole = (memberId: string, newRole: string) => {
     if (newRole !== 'admin' && newRole !== 'member') return;
     update(params.id, (current) => ({ ...current, members: current.members.map((member) => (
-      member.id === memberId && member.role !== 'owner' && member.email !== demoAdminEmail ? { ...member, role: newRole } : member
+      member.id === memberId && member.role !== 'owner' ? { ...member, role: newRole } : member
     )) }));
     toast.success('Member role updated');
   };
@@ -207,7 +207,7 @@ export function OrganizationDetailPage({ params }: { params: { id: string } }) {
                 </TableHeader>
                 <TableBody>
                   {organization.members.map((member) => {
-                    const locked = member.role === 'owner' || member.email === demoAdminEmail;
+                    const locked = member.role === 'owner';
                     return (
                     <TableRow key={member.id}>
                       <TableCell className="whitespace-normal wrap-anywhere font-medium">{member.email}</TableCell>
